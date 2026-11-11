@@ -1,0 +1,1 @@
+• Projects: hold an item and move it to put it where you want, in its project, in another project or out of every project. Hold it without moving for its menu, as before.
