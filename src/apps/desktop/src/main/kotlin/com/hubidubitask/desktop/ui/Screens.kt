@@ -9,6 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1310,66 +1314,116 @@ fun ProjectsScreen(state: HubidubiTaskViewModel.UiState, vm: HubidubiTaskViewMod
                 modifier = Modifier.padding(horizontal = 20.dp))
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize()) {
-            groups.forEach { (project, items) ->
-                item(key = project.id) {
-                    CardGroup(Modifier.padding(bottom = 10.dp)) {
-                        ProjectHeader(
-                            project, counts[project.id] ?: 0,
-                            expanded = project.id in expanded,
-                            onToggle = {
-                                if (project.hasChildren) {
-                                    expanded = if (project.id in expanded)
-                                        expanded - project.id else expanded + project.id
-                                }
-                            },
-                            onLongClick = { menuFor = project.record },
-                        )
-                        items.forEachIndexed { i, node ->
-                            // No date here, however close it is: this list is for
-                            // finding things. Dates live in Next, and in the sheet
-                            // the item opens into.
-                            ListRow(
-                                onClick = { detailFor = node.record },
-                                onLongClick = { menuFor = node.record },
-                                last = i == items.lastIndex, startPadding = 44,
-                                leading = { KindGlyph(node.record) },
-                            ) {
-                                Text(node.title, style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f))
-                                AttachmentTag(node.record)
-                                SubtaskTag(subCount[node.id] ?: 0)
+        // Hold an item to lift it and move to drag it to a new place; let go
+        // without moving for its menu. Where it lands is ProjectTree.reorder's.
+        val reorder = remember { ReorderState() }
+        reorder.places = remember(groups, free) {
+            buildMap {
+                groups.forEach { (project, items) ->
+                    put(ReorderState.heading(project.id), ReorderState.Place(project.id, null))
+                    items.forEachIndexed { i, n -> put(n.id, ReorderState.Place(project.id, i)) }
+                }
+                if (free.isNotEmpty()) put(ReorderState.heading(null), ReorderState.Place(null, null))
+                free.forEachIndexed { i, n -> put(n.id, ReorderState.Place(null, i)) }
+            }
+        }
+        val list = rememberLazyListState()
+        ReorderAutoScroll(reorder, list)
+        Box(
+            Modifier.fillMaxSize().holdToDrag(reorder,
+                onHold = { id -> records.firstOrNull { it.id == id }?.let { menuFor = it } },
+                onDrop = { id, target -> vm.reorder(id, target.group, target.index) })
+        ) {
+            LazyColumn(Modifier.fillMaxSize(), state = list) {
+                groups.forEach { (project, items) ->
+                    item(key = project.id) {
+                        CardGroup(Modifier.padding(bottom = 10.dp)) {
+                            Box(Modifier.slot(reorder, ReorderState.heading(project.id))) {
+                                ProjectHeader(
+                                    project, counts[project.id] ?: 0,
+                                    expanded = project.id in expanded,
+                                    onToggle = {
+                                        if (project.hasChildren) {
+                                            expanded = if (project.id in expanded)
+                                                expanded - project.id else expanded + project.id
+                                        }
+                                    },
+                                    onLongClick = { menuFor = project.record },
+                                )
+                            }
+                            items.forEachIndexed { i, node ->
+                                // No date here, however close it is: this list is for
+                                // finding things. Dates live in Next, and in the sheet
+                                // the item opens into.
+                                ProjectItemRow(node, subCount[node.id] ?: 0, reorder,
+                                    last = i == items.lastIndex, startPadding = 44,
+                                    onClick = { detailFor = node.record },
+                                    onMenu = { menuFor = node.record })
                             }
                         }
                     }
                 }
-            }
-            if (free.isNotEmpty()) {
-                // The loose items are their own group, named, so the first one
-                // doesn't read as the last project's.
-                item(key = "free") {
-                    SectionLabel(t("Not in a project"), count = free.size,
-                        modifier = Modifier.padding(top = 0.dp))
-                    CardGroup {
-                        free.forEachIndexed { i, node ->
-                            ListRow(
-                                onClick = { detailFor = node.record },
-                                onLongClick = { menuFor = node.record },
-                                last = i == free.lastIndex,
-                                leading = { KindGlyph(node.record) },
-                            ) {
-                                Text(node.title, style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f))
-                                AttachmentTag(node.record)
-                                SubtaskTag(subCount[node.id] ?: 0)
+                if (free.isNotEmpty()) {
+                    // The loose items are their own group, named, so the first one
+                    // doesn't read as the last project's.
+                    item(key = "free") {
+                        SectionLabel(t("Not in a project"), count = free.size,
+                            modifier = Modifier.padding(top = 0.dp)
+                                .slot(reorder, ReorderState.heading(null)))
+                        CardGroup {
+                            free.forEachIndexed { i, node ->
+                                ProjectItemRow(node, subCount[node.id] ?: 0, reorder,
+                                    last = i == free.lastIndex, startPadding = 16,
+                                    onClick = { detailFor = node.record },
+                                    onMenu = { menuFor = node.record })
                             }
                         }
                     }
                 }
+                item { Spacer(Modifier.height(16.dp)) }
             }
-            item { Spacer(Modifier.height(16.dp)) }
+            ReorderOverlay(reorder) { id ->
+                nodes.firstOrNull { it.id == id }?.let { node ->
+                    ListRow(onClick = {}, last = true, startPadding = if (node.isFree) 16 else 44,
+                        leading = { KindGlyph(node.record) }) {
+                        ProjectItemContent(node, subCount[node.id] ?: 0)
+                    }
+                }
+            }
         }
     }
+}
+
+/**
+ * An item's row in Projects. Its long press belongs to the list around it
+ * ([holdToDrag]), which tells a hold from a drag; the semantics keep the
+ * menu one action away for a screen reader.
+ */
+@Composable
+private fun ProjectItemRow(
+    node: ProjectTree.Node,
+    subtasks: Int,
+    reorder: ReorderState,
+    last: Boolean,
+    startPadding: Int,
+    onClick: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    ListRow(
+        onClick = onClick,
+        last = last, startPadding = startPadding,
+        leading = { KindGlyph(node.record) },
+        modifier = Modifier.slot(reorder, node.id)
+            .alpha(if (reorder.held == node.id) 0.35f else 1f)
+            .semantics { onLongClick { onMenu(); true } },
+    ) { ProjectItemContent(node, subtasks) }
+}
+
+@Composable
+private fun RowScope.ProjectItemContent(node: ProjectTree.Node, subtasks: Int) {
+    Text(node.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    AttachmentTag(node.record)
+    SubtaskTag(subtasks)
 }
 
 /**

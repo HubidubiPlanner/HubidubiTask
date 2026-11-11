@@ -224,6 +224,20 @@ class HubidubiTaskViewModel(val store: Store, val server: PeerServer) {
         edit(id) { f -> ProjectTree.moved(f, parentId, store.byType("project")) }
     }
 
+    /**
+     * As on the phone: an item put at a new place in Projects, dragged there,
+     * counting the rows from the same lists the view shows.
+     */
+    fun reorder(id: String, parentId: String?, index: Int) = io {
+        val all = store.all()
+        fun ofType(type: String) = all.filter { it.type == type }
+        val records = ProjectTree.records(ofType("project"),
+            ofType("next_action").filter { it.fields["done"] != "true" },
+            ofType("note"), ofType("inbox_item"))
+        val now = nowUtc()
+        ProjectTree.reorder(id, parentId, index, records).forEach { store.put(it.copy(updated = now)) }
+    }
+
     fun setDue(id: String, due: String?) = io {
         edit(id) { f -> if (due == null) f - "due" else f + ("due" to due) }
     }

@@ -414,6 +414,12 @@ class HubidubiTaskViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    /** Put an item at a new place in the Projects view, dragged there. */
+    fun reorder(id: String, parentId: String?, index: Int) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { sync().reorder(id, parentId, index) }
+        refresh()
+    }
+
     fun markDone(id: String) = viewModelScope.launch {
         withContext(Dispatchers.IO) { sync().markDone(id) }
         refresh()

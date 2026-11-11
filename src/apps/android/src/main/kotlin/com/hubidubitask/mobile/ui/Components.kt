@@ -146,11 +146,12 @@ fun ListRow(
     last: Boolean = false,
     startPadding: Int = 16,
     leading: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     val c = HubidubiTaskTheme.colors
     Row(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = startPadding.dp),
         verticalAlignment = Alignment.CenterVertically,

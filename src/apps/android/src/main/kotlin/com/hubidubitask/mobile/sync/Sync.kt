@@ -237,6 +237,20 @@ class Sync private constructor(
     }
 
     /**
+     * Put an item at [index] among the items of [parentId] (null = no project),
+     * counting the rows as the Projects view shows them, from the same lists.
+     * See [com.hubidubitask.mobile.tree.ProjectTree.reorder].
+     */
+    fun reorder(id: String, parentId: String?, index: Int): Boolean {
+        val records = com.hubidubitask.mobile.tree.ProjectTree.records(
+            projects(), nextActions(), notes(), inbox())
+        val writes = com.hubidubitask.mobile.tree.ProjectTree.reorder(id, parentId, index, records)
+        val now = com.hubidubitask.core.nowUtc()
+        writes.forEach { store.put(it.copy(updated = now)) }
+        return writes.isNotEmpty()
+    }
+
+    /**
      * A next action filed under a project (or loose when [parentId] is null).
      * [origin] says who wrote it when it was not the user: "feed" for a feed's task.
      */

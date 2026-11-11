@@ -73,32 +73,102 @@ object ProjectTree {
         collapsed: Set<String> = emptySet(),
     ): List<Node> {
         val projects = records.filter { it.type == "project" }
-        val projectIds = projects.map { it.id }.toSet()
-        val projectIdBySlug = projects.associate { slugOf(it.fields["title"] ?: it.id) to it.id }
-
-        val itemsOf = HashMap<String?, MutableList<EntityRecord>>()
-        // Sub-tasks are not rows of their own: they open with their parent,
-        // so the list stays one line per thing to do.
-        records.filter { it.type != "project" && !isSubItem(it, records) }.forEach { rec ->
-            val parent = parentOf(rec, projectIdBySlug)?.takeIf { it in projectIds }
-            itemsOf.getOrPut(parent) { mutableListOf() }.add(rec)
-        }
-
-        // Notes before tasks, then alphabetical: reference material reads as
-        // context for the actions underneath it.
-        val itemOrder = compareByDescending<EntityRecord> { it.type == "note" }
-            .thenBy { (it.fields["title"] ?: it.fields["text"] ?: it.id).lowercase() }
+        val itemsOf = groups(records)
 
         val out = mutableListOf<Node>()
         projects.sortedBy { (it.fields["title"] ?: it.id).lowercase() }.forEach { proj ->
             val items = itemsOf[proj.id].orEmpty()
             out += Node(proj, 0, items.isNotEmpty())
             if (proj.id !in collapsed) {
-                items.sortedWith(itemOrder).forEach { out += Node(it, 1, false) }
+                items.forEach { out += Node(it, 1, false) }
             }
         }
-        itemsOf[null].orEmpty().sortedWith(itemOrder).forEach { out += Node(it, 0, false) }
+        itemsOf[null].orEmpty().forEach { out += Node(it, 0, false) }
         return out
+    }
+
+    /**
+     * The items of each project (keyed by its id; null for the ones in no
+     * project), in the order they are shown.
+     *
+     * Items placed by hand carry a `rank` and come first, in that order. The
+     * rest follow notes first, then alphabetically: reference material reads
+     * as context for the actions underneath it. A project nobody has arranged
+     * has no ranks at all, so it reads that way throughout.
+     */
+    fun groups(records: List<EntityRecord>): Map<String?, List<EntityRecord>> {
+        val projects = records.filter { it.type == "project" }
+        val projectIds = projects.map { it.id }.toSet()
+        val projectIdBySlug = projects.associate { slugOf(it.fields["title"] ?: it.id) to it.id }
+
+        val itemsOf = LinkedHashMap<String?, MutableList<EntityRecord>>()
+        // Sub-tasks are not rows of their own: they open with their parent,
+        // so the list stays one line per thing to do.
+        records.filter { it.type != "project" && !isSubItem(it, records) }.forEach { rec ->
+            val parent = parentOf(rec, projectIdBySlug)?.takeIf { it in projectIds }
+            itemsOf.getOrPut(parent) { mutableListOf() }.add(rec)
+        }
+        return itemsOf.mapValues { (_, items) -> items.sortedWith(itemOrder) }
+    }
+
+    private fun rankOf(rec: EntityRecord): String? = rec.fields["rank"]?.takeIf { Rank.valid(it) }
+
+    private val itemOrder: Comparator<EntityRecord> =
+        compareBy<EntityRecord> { if (rankOf(it) != null) 0 else 1 }
+            .thenBy { rankOf(it).orEmpty() }
+            .thenByDescending { it.type == "note" }
+            .thenBy { (it.fields["title"] ?: it.fields["text"] ?: it.id).lowercase() }
+            .thenBy { it.id }
+
+    /**
+     * The records to write so that [id] is shown at [index] among the items
+     * of [targetParent] (a project's id, or null for the ones in no project).
+     * [index] counts the rows as they are shown now, the dragged one included,
+     * so "before the third row" is 2 wherever the item comes from.
+     *
+     * Only the dragged item moves: every other item keeps its place. Usually
+     * that is one record, the item with a new rank (and a new project when
+     * it was dropped into another). The first time a project is arranged,
+     * its items have no ranks yet, so they are all given ones that keep the
+     * order they are already shown in. The same happens when two ranks are
+     * equal, which edits made on two devices at once can cause.
+     *
+     * Empty when nothing changes, and for a project or a sub-task, which are
+     * not dragged.
+     */
+    fun reorder(id: String, targetParent: String?, index: Int,
+                records: List<EntityRecord>): List<EntityRecord> {
+        val self = records.firstOrNull { it.id == id } ?: return emptyList()
+        if (self.type == "project" || isSubItem(self, records)) return emptyList()
+        val projects = records.filter { it.type == "project" }
+        if (targetParent != null && projects.none { it.id == targetParent }) return emptyList()
+
+        val groups = groups(records)
+        val shown = groups[targetParent].orEmpty()
+        val from = shown.indexOfFirst { it.id == id }
+        val at = index.coerceIn(0, shown.size)
+        // Dropped just above or just below itself: where it already is.
+        if (from >= 0 && (at == from || at == from + 1)) return emptyList()
+
+        val others = shown.filter { it.id != id }
+        val slot = if (from >= 0 && at > from) at - 1 else at
+        val sameGroup = from >= 0
+        val fields = if (sameGroup) self.fields else moved(self.fields, targetParent, projects)
+
+        val ranks = others.map { rankOf(it) }
+        val ordered = ranks.all { it != null } &&
+            ranks.zipWithNext().all { (a, b) -> a!! < b!! }
+        if (ordered) {
+            val rank = Rank.between(ranks.getOrNull(slot - 1), ranks.getOrNull(slot))
+            return listOf(self.copy(fields = fields + ("rank" to rank)))
+        }
+        // Rank the whole project once, in the order it is shown.
+        val arranged = others.toMutableList().apply { add(slot, self.copy(fields = fields)) }
+        val keys = Rank.sequence(arranged.size)
+        return arranged.mapIndexedNotNull { i, rec ->
+            if (rec.id != id && rec.fields["rank"] == keys[i]) null
+            else rec.copy(fields = rec.fields + ("rank" to keys[i]))
+        }
     }
 
     /**
@@ -136,10 +206,14 @@ object ProjectTree {
      * also names its project by slug, and [parentOf] reads that slug when there
      * is no parent, so the slug moves too: otherwise "No project" would leave
      * the task in the project it was in.
+     *
+     * Its place in the old project means nothing in the new one, so the rank
+     * goes: it lands after the items arranged there by hand.
      */
     fun moved(fields: Map<String, String?>, parentId: String?,
               projects: List<EntityRecord>): Map<String, String?> {
         val out = fields.toMutableMap()
+        if (parentId.isNullOrBlank() || parentId != fields["parent"]) out.remove("rank")
         if (parentId.isNullOrBlank()) out.remove("parent") else out["parent"] = parentId
         if (!fields["project"].isNullOrBlank()) {
             if (parentId.isNullOrBlank()) out["project"] = "inbox"
