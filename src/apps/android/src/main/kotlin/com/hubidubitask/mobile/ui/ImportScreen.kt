@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -204,7 +205,8 @@ fun ImportScreen(vm: HubidubiTaskViewModel, onBack: () -> Unit) {
                     singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                    colors = appFieldColors(), shape = RectangleShape, modifier = Modifier.fillMaxWidth(),
+                    colors = appFieldColors(), shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen()),
                 )
                 error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.danger) }
                 PrimaryButton(if (busy) t("Reading…") else t("Continue"), { plan(sealedFile!!) },
@@ -244,7 +246,7 @@ fun ImportScreen(vm: HubidubiTaskViewModel, onBack: () -> Unit) {
                                 keyboardType = if (hidden) KeyboardType.Password else KeyboardType.Uri,
                                 autoCorrectEnabled = false),
                             colors = appFieldColors(), shape = RectangleShape,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen(src.id)),
                         )
                         howTo?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.muted) }
                         error?.let {

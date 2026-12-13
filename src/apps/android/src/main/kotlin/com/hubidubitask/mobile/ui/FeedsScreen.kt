@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -162,13 +163,15 @@ private fun NewFeedSheet(kind: FeedKind, state: HubidubiTaskViewModel.UiState, v
     AppSheet(onDismiss) {
         SheetTitle(kind.label)
         Column(Modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            kind.fields.forEach { field ->
+            val first = rememberFocusOnOpen(kind.id)
+            kind.fields.forEachIndexed { i, field ->
                 OutlinedTextField(value = values[field.key].orEmpty(),
                     onValueChange = { values = values + (field.key to it) },
                     label = { if (field.optional) Text(field.label, color = c.muted) else Text(field.label) },
                     singleLine = true,
                 keyboardOptions = if (field.address) KeyboardOptions(keyboardType = KeyboardType.Uri) else KeyboardOptions.Default,
-                    colors = appFieldColors(), shape = RectangleShape, modifier = Modifier.fillMaxWidth())
+                    colors = appFieldColors(), shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier))
             }
             Segmented(Feeds.PERIODS.map { (id, label) -> id to t(label) }, period, { period = it })
             ActionRow(Icons.Outlined.Folder, project?.fields?.get("title") ?: t("No project"),

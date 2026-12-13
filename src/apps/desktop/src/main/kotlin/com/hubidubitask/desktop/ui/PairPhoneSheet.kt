@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,7 +99,8 @@ fun PairPhoneSheet(open: Boolean, vm: HubidubiTaskViewModel, state: HubidubiTask
                 OutlinedTextField(value = code, onValueChange = { code = it.uppercase() },
                     singleLine = true, enabled = !waiting, placeholder = { Text("ABCD-EFGH") },
                     textStyle = MaterialTheme.typography.titleMedium,
-                    colors = appFieldColors(), shape = RectangleShape, modifier = Modifier.fillMaxWidth())
+                    colors = appFieldColors(), shape = RectangleShape,
+                    modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen()))
                 if (!waiting) PrimaryButton(t("Pair"), {
                         waiting = vm.acceptCode(code)
                         if (!waiting) problem = t("That code can't be used again. Start again with a new code.")

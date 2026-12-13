@@ -167,7 +167,8 @@ private fun AddNoteSheet(task: EntityRecord?, vm: HubidubiTaskViewModel, onDismi
         SheetTitle(t("Add a note"), overline = ReviewBrowse.labelOf(task))
         OutlinedTextField(value = title, onValueChange = { title = it },
             label = { Text(t("Note")) }, singleLine = true, colors = appFieldColors(),
-            shape = RectangleShape, modifier = Modifier.fillMaxWidth())
+            shape = RectangleShape,
+            modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen(task.id)))
         OutlinedTextField(value = body, onValueChange = { body = it },
             label = { Text(t("More (optional)"), color = c.muted) }, minLines = 3,
             colors = appFieldColors(), shape = RectangleShape,
@@ -194,7 +195,8 @@ private fun AddTaskSheet(
         SheetTitle(t("Add a task"), overline = project?.let { ReviewBrowse.labelOf(it) } ?: t("No project"))
         OutlinedTextField(value = text, onValueChange = { text = it },
             label = { Text(t("Task")) }, singleLine = true, colors = appFieldColors(),
-            shape = RectangleShape, modifier = Modifier.fillMaxWidth())
+            shape = RectangleShape,
+            modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen(key)))
         PrimaryButton(t("Add"), {
             if (project != null) { vm.addTask(project, text); onAdded(project) }
             else vm.capture(text.trim())
@@ -217,8 +219,6 @@ private fun RenameProjectDialog(project: EntityRecord?, vm: HubidubiTaskViewMode
             androidx.compose.ui.text.TextRange(0, current.length)))
     }
     val title = field.text
-    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(project.id) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.paper,
@@ -228,7 +228,7 @@ private fun RenameProjectDialog(project: EntityRecord?, vm: HubidubiTaskViewMode
                 value = field, onValueChange = { field = it },
                 label = { Text(t("Project name")) }, singleLine = true,
                 colors = appFieldColors(), shape = RectangleShape,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen(project.id)),
             )
         },
         confirmButton = {
@@ -1158,7 +1158,7 @@ internal fun NewMenu(
                     value = newTitle, onValueChange = { newTitle = it },
                     label = { Text(t("Project name")) }, singleLine = true,
                     colors = appFieldColors(), shape = RectangleShape,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen()),
                 )
             },
             confirmButton = {

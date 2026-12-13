@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -90,7 +91,8 @@ fun PairMacSheet(open: Boolean, vm: HubidubiTaskViewModel, onDismiss: () -> Unit
                     OutlinedTextField(value = code, onValueChange = { code = it.uppercase() },
                         singleLine = true, enabled = job == null, placeholder = { Text("ABCD-EFGH") },
                         textStyle = MaterialTheme.typography.titleMedium,
-                        colors = appFieldColors(), shape = RectangleShape, modifier = Modifier.fillMaxWidth())
+                        colors = appFieldColors(), shape = RectangleShape,
+                        modifier = Modifier.fillMaxWidth().focusRequester(rememberFocusOnOpen()))
                 }
                 OutlinedTextField(value = address, onValueChange = { address = it },
                     singleLine = true,

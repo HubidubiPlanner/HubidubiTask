@@ -44,12 +44,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -232,6 +234,19 @@ fun appFieldColors(): TextFieldColors {
         focusedLabelColor = c.accent, unfocusedLabelColor = c.muted,
         cursorColor = c.accent,
     )
+}
+
+/**
+ * For the field a sheet or dialog is opened to fill: the cursor is in it as
+ * soon as it shows, so typing needs no tap first. Put it on that field's
+ * `focusRequester`, inside the sheet's own content, where the field exists
+ * by the time it asks. A new [key] asks again.
+ */
+@Composable
+fun rememberFocusOnOpen(key: Any? = Unit): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(key) { focus.requestFocus() }
+    return focus
 }
 
 /** The title a bottom sheet opens with, plus the muted line above it. */
