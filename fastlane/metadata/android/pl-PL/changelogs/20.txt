@@ -1,1 +1,2 @@
 • Projekty: przytrzymaj element i przesuń go, by położyć go tam, gdzie chcesz: w jego projekcie, w innym projekcie albo poza projektami. Przytrzymany bez ruchu otwiera menu, jak dotąd.
+• Nowe zadanie, notatka czy projekt: kursor od razu jest w polu, a klawiatura wysunięta, więc wystarczy pisać.

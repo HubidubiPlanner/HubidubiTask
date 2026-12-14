@@ -1,1 +1,2 @@
 • Projects: hold an item and move it to put it where you want, in its project, in another project or out of every project. Hold it without moving for its menu, as before.
+• New task, note or project: the cursor is already in the field and the keyboard is up, so you can just type.
